@@ -1,0 +1,26 @@
+project_id = "jf-veiculos"
+
+[api]
+port = 54321
+schemas = ["public", "storage"]
+
+[db]
+port = 54322
+major_version = 15
+
+[auth]
+site_url = "http://localhost:4200"
+additional_redirect_urls = ["http://localhost:4200/redefinir-senha"]
+enable_signup = true
+jwt_expiry = 3600
+enable_refresh_token_rotation = true
+
+[auth.email]
+enable_confirmations = false
+
+[db.seed]
+enabled = true
+sql_paths = ["./seed.sql"]
+
+[functions.notify-due-accounts]
+verify_jwt = false
