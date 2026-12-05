@@ -22,16 +22,17 @@ const passwordsMatch = (group: AbstractControl): ValidationErrors | null => {
   imports: [ReactiveFormsModule, RouterLink, AuthCardComponent, FieldComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <app-auth-card title="Criar conta" subtitle="Cadastre sua revenda e comece em minutos">
-      @if (done()) {
+    <app-auth-card title="Criar conta" subtitle="Cadastre seu e-mail e senha de acesso">
+      @if (result(); as r) {
         <div class="space-y-3 text-sm" role="status">
           <p class="font-medium">Conta criada!</p>
-          <p class="text-muted-foreground">Enviamos um e-mail de confirmação. Depois de confirmar, é só entrar.</p>
+          <p class="text-muted-foreground">
+            {{ r === 'confirm' ? 'Enviamos um e-mail de confirmação. Depois de confirmar, aguarde o administrador ativar seu acesso.' : 'Seu acesso será liberado assim que o administrador ativar sua conta.' }}
+          </p>
           <a routerLink="/login" class="btn-primary w-full">Ir para o login</a>
         </div>
       } @else {
         <form [formGroup]="form" (ngSubmit)="submit()" class="space-y-4" novalidate>
-          <ui-field label="Nome da revenda" [control]="form.controls.companyName"><input class="input" formControlName="companyName" autocomplete="organization" /></ui-field>
           <ui-field label="Seu nome" [control]="form.controls.fullName"><input class="input" formControlName="fullName" autocomplete="name" /></ui-field>
           <ui-field label="E-mail" [control]="form.controls.email"><input class="input" type="email" formControlName="email" autocomplete="email" /></ui-field>
           <ui-field label="Senha" [control]="form.controls.password"><input class="input" type="password" formControlName="password" autocomplete="new-password" /></ui-field>
@@ -50,10 +51,9 @@ export class RegisterComponent {
   private readonly toast = inject(ToastService);
 
   protected readonly busy = signal(false);
-  protected readonly done = signal(false);
+  protected readonly result = signal<'pending' | 'confirm' | null>(null);
   protected readonly form = this.fb.nonNullable.group(
     {
-      companyName: ['', [Validators.required, Validators.minLength(2)]],
       fullName: ['', [Validators.required, Validators.minLength(3)]],
       email: ['', [Validators.required, Validators.email]],
       password: ['', [Validators.required, passwordStrengthValidator]],
@@ -66,11 +66,11 @@ export class RegisterComponent {
     if (this.form.invalid) return this.form.markAllAsTouched();
     this.busy.set(true);
     const v = this.form.getRawValue();
-    const signedIn = await this.toast.attempt(
-      this.auth.signUp({ email: v.email.trim(), password: v.password, fullName: v.fullName.trim(), companyName: v.companyName.trim() }),
+    const outcome = await this.toast.attempt(
+      this.auth.signUp({ email: v.email.trim(), password: v.password, fullName: v.fullName.trim() }),
     );
     this.busy.set(false);
-    if (signedIn === true) await this.router.navigateByUrl('/dashboard');
-    else if (signedIn === false) this.done.set(true);
+    if (outcome === 'active') await this.router.navigateByUrl('/dashboard');
+    else if (outcome) this.result.set(outcome);
   }
 }

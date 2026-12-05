@@ -1,6 +1,8 @@
 import { Page, Route } from '@playwright/test';
+import { environment } from '../src/environments/environment';
 
-const SUPABASE = 'https://your-project.supabase.co';
+const SUPABASE = environment.supabaseUrl.replace(/\/$/, '');
+const STORAGE_KEY = `sb-${new URL(SUPABASE).hostname.split('.')[0]}-auth-token`;
 const b64 = (o: unknown) => Buffer.from(JSON.stringify(o)).toString('base64url');
 
 export const PROFILE = {
@@ -38,7 +40,7 @@ export async function mockBackend(page: Page, role = 'admin'): Promise<void> {
     refresh_token: 'refresh', expires_in: 3600, expires_at: exp, token_type: 'bearer',
     user: { id: 'u-1', aud: 'authenticated', email: 'ana@jf.com', app_metadata: {}, user_metadata: {}, created_at: '2026-01-01T00:00:00Z' },
   };
-  await page.addInitScript((s) => localStorage.setItem('sb-your-project-auth-token', JSON.stringify(s)), session);
+  await page.addInitScript(([key, s]) => localStorage.setItem(key as string, JSON.stringify(s)), [STORAGE_KEY, session]);
 
   await page.route(`${SUPABASE}/**`, async (route: Route) => {
     const url = new URL(route.request().url());

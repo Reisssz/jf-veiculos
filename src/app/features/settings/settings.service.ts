@@ -1,5 +1,5 @@
 import { Injectable, inject } from '@angular/core';
-import { AppRole, AuditLog, Category, Company, CostCenter, Profile, SalesGoal } from '../../core/models/models';
+import { AuditLog, Category, Company, CostCenter, Profile, SalesGoal } from '../../core/models/models';
 import { StorageService } from '../../core/services/storage.service';
 import { SupabaseService } from '../../core/services/supabase.service';
 
@@ -86,15 +86,6 @@ export class SettingsService {
   async updateUser(id: string, patch: Partial<Pick<Profile, 'role' | 'active' | 'commission_pct' | 'full_name' | 'phone'>>): Promise<void> {
     const { error } = await this.sb.from('profiles').update(patch).eq('id', id);
     if (error) throw error;
-  }
-
-  async inviteUser(input: { email: string; full_name: string; role: AppRole }): Promise<void> {
-    const { data, error } = await this.sb.functions.invoke('invite-user', { body: { ...input, redirect_to: `${window.location.origin}/redefinir-senha` } });
-    if (error) {
-      const detail = await (error as { context?: Response }).context?.json?.().catch(() => null);
-      throw new Error(detail?.error ?? error.message);
-    }
-    if (data?.error) throw new Error(data.error);
   }
 
   async auditLogs(table: string, limit = 200): Promise<AuditLog[]> {

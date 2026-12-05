@@ -3,12 +3,13 @@
 Use o `seed.sql` e pelo menos dois usuários (admin e vendedor) em duas empresas diferentes.
 
 ## Autenticação e acesso
-- [ ] Cadastro cria empresa + administrador e entra no dashboard
+- [ ] Primeiro cadastro cria a empresa “JF Veículos”, vira administrador e entra no dashboard
+- [ ] Segundo cadastro pelo site não entra: mostra “aguarde a ativação” e o login é recusado até o admin ativar em Configurações > Usuários
 - [ ] Login com senha errada mostra “E-mail ou senha incorretos”
 - [ ] Recuperação de senha envia e-mail e `/redefinir-senha` salva a nova senha
 - [ ] Recarregar a página mantém a sessão
 - [ ] Rota sem permissão (ex.: vendedor em `/financeiro`) volta ao dashboard
-- [ ] **RLS:** usuário da empresa B não vê veículos/clientes da empresa A (nem por URL direta)
+- [ ] Usuário inativo (aguardando ativação) não lê nenhum dado, nem por URL direta
 - [ ] Vendedor só vê as próprias negociações; mecânico não vê Financeiro
 - [ ] Usuário comum não consegue alterar o próprio perfil (`role`) pelo console
 
@@ -41,7 +42,7 @@ Use o `seed.sql` e pelo menos dois usuários (admin e vendedor) em duas empresas
 - [ ] Follow-up com data aparece em “Follow-ups pendentes”
 - [ ] Cada um dos 7 relatórios gera e exporta em PDF (com logo), XLSX e CSV
 - [ ] Alterar comissão padrão e logo reflete nas próximas vendas/relatórios
-- [ ] Convidar usuário (Edge Function) e logar com ele
+- [ ] Ativar uma conta pendente, definir o perfil e logar com ela
 - [ ] Auditoria mostra criação/alteração com IP; backup JSON/XLSX baixa
 
 ## UX

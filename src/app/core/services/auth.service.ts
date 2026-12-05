@@ -1,7 +1,6 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
-import { environment } from '../../../environments/environment';
 import { AppRole, Company, Profile } from '../models/models';
 import { SupabaseService } from './supabase.service';
 
@@ -67,29 +66,21 @@ export class AuthService {
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) throw error;
     await this.loadProfile();
+    if (!this.profile()) throw new Error('Sua conta ainda não foi ativada pelo administrador.');
   }
 
-  /** Returns true when a session was created immediately (email confirmation disabled). */
-  async signUp(input: { email: string; password: string; fullName: string; companyName: string }): Promise<boolean> {
+  /** 'active' (entrou), 'pending' (aguarda ativação do administrador) ou 'confirm' (confirmar e-mail antes). */
+  async signUp(input: { email: string; password: string; fullName: string }): Promise<'active' | 'pending' | 'confirm'> {
     const sb = await this.client();
     const { data, error } = await sb.auth.signUp({
       email: input.email,
       password: input.password,
-      options: {
-        data: { full_name: input.fullName, company_name: input.companyName },
-        emailRedirectTo: `${window.location.origin}/login`,
-      },
+      options: { data: { full_name: input.fullName }, emailRedirectTo: `${window.location.origin}/login` },
     });
     if (error) throw error;
-    if (data.session) await this.loadProfile();
-    return data.session !== null;
-  }
-
-  async signInWithGoogle(): Promise<void> {
-    if (!environment.enableGoogleLogin) return;
-    const sb = await this.client();
-    const { error } = await sb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: `${window.location.origin}/dashboard` } });
-    if (error) throw error;
+    if (!data.session) return 'confirm';
+    await this.loadProfile();
+    return this.profile() ? 'active' : 'pending';
   }
 
   async sendPasswordReset(email: string): Promise<void> {

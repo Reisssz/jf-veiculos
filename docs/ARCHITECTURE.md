@@ -17,8 +17,8 @@ flowchart LR
     API["PostgREST + RLS"]
     RT["Realtime<br/>notifications · vehicles · accounts · negotiations"]
     ST["Storage (vehicle-media, documents, company-assets)"]
-    EF["Edge Functions (Deno)<br/>invite-user · vehicle-profit · notify-due-accounts"]
-    AUTH["Auth (email/senha, Google)"]
+    EF["Edge Function (Deno)<br/>vehicle-profit"]
+    AUTH["Auth (e-mail e senha)"]
     DB[("PostgreSQL<br/>tabelas · views · triggers · RPCs")]
     API --> DB
     RT --> DB
@@ -30,7 +30,7 @@ flowchart LR
 ### Decisões
 
 - **Regras de negócio no banco**: cálculo de lucro (view), fechamento de venda (trigger), custos de OS, recorrência de contas, auditoria. A UI só exibe e dispara ações; nada crítico depende do cliente.
-- **Multi-tenant por `company_id`** com `default current_company_id()`, então o frontend nunca envia a empresa e a RLS impede qualquer valor diferente.
+- **Empresa única (JF Veículos), base preparada para mais**: toda tabela tem `company_id` com `default current_company_id()`; o frontend nunca envia a empresa e a RLS impede qualquer valor diferente.
 - **Signals + serviços por feature**; estado local nos componentes, sem store global.
 - **Zoneless**: tudo que muda fora de eventos de template usa `signal`.
 - **Interceptação**: o Supabase usa `fetch`; `SupabaseService` injeta um fetch próprio que controla a barra de carregamento e exibe erros de rede/5xx. Erros de domínio são traduzidos por `friendlyError`.
@@ -110,7 +110,7 @@ A navegação e os guards usam `core/navigation.ts` (`MODULE_ROLES`); a barreira
 ```
 supabase/
   migrations/            schema, funções/triggers/RPCs, RLS + storage + realtime
-  functions/             invite-user, vehicle-profit, notify-due-accounts, _shared
+  functions/             vehicle-profit, _shared
   seed.sql               dados de demonstração (opcional)
 src/app/
   core/

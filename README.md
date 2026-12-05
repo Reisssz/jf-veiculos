@@ -1,8 +1,8 @@
 # JF Veículos – Gestão automotiva
 
-Sistema web para revendas de carros e motos: estoque, financeiro, negociações e trocas, oficina, CRM, relatórios e dashboard executivo em tempo real.
+Sistema web exclusivo da **JF Veículos** (carros e motos): estoque, financeiro, negociações e trocas, oficina, CRM, relatórios e dashboard executivo em tempo real.
 
-**Stack:** Angular 22 (standalone + signals + zoneless) · Supabase (Postgres, Auth, Storage, Realtime, Edge Functions, RLS) · Tailwind CSS 4 · Chart.js · jsPDF · SheetJS · Vitest · Playwright.
+**Stack:** Angular 22 (standalone + signals + zoneless) · Supabase (Postgres, Auth, Storage, Realtime, RLS) · Tailwind CSS 4 · Chart.js · jsPDF · SheetJS · Vitest · Playwright. O único serviço externo é o Supabase: não há e-mail de terceiros, login social nem outros backends.
 
 ## Início rápido (≈ 10 min)
 
@@ -17,39 +17,31 @@ npm install
 npx supabase login
 npx supabase link --project-ref <ref>
 npx supabase db push               # aplica supabase/migrations/*.sql
-#   ou cole os 3 arquivos de supabase/migrations no SQL Editor, na ordem
+#   ou cole os 4 arquivos de supabase/migrations no SQL Editor, na ordem
 
 npm start                          # http://localhost:4200
 ```
 
-1. Abra `/cadastro` e crie a conta: isso cria a **empresa** e o primeiro usuário **Administrador**.
-2. (Opcional) Rode `supabase/seed.sql` no SQL Editor para carregar veículos, clientes e contas de demonstração.
-3. Em *Authentication > Providers > Email* desative a confirmação de e-mail para testar localmente (ou confirme pelo e-mail).
-4. Em *Authentication > URL Configuration* adicione `http://localhost:4200/redefinir-senha` às Redirect URLs.
+1. Abra `/cadastro` e crie a conta com e-mail e senha (Supabase Auth). **A primeira conta cria a empresa “JF Veículos” e vira Administrador.**
+2. Contas criadas depois pelo site ficam **inativas** (sem acesso a dados) até o administrador ativá-las em *Configurações > Usuários e permissões*.
+3. (Opcional) Rode `supabase/seed.sql` no SQL Editor para carregar veículos, clientes e contas de demonstração.
+4. Em *Authentication > Providers > Email* desative a confirmação de e-mail para testar localmente (ou confirme pelo e-mail enviado pelo próprio Supabase).
+5. Em *Authentication > URL Configuration* adicione `http://localhost:4200/redefinir-senha` às Redirect URLs.
 
-> Cadastro público cria uma empresa nova por usuário (multi-tenant). Para uma única loja, desative *Allow new users to sign up* no Supabase depois de criar o administrador e use **Configurações > Usuários > Convidar**.
+> Quando a equipe estiver completa, desative *Allow new users to sign up* no Supabase para fechar os cadastros.
 
-### Edge Functions (convite de usuários e e-mails)
+### Edge Function opcional
 
 ```bash
-npx supabase functions deploy invite-user
-npx supabase functions deploy vehicle-profit
-npx supabase functions deploy notify-due-accounts --no-verify-jwt
-npx supabase secrets set RESEND_API_KEY=... MAIL_FROM="JF <no-reply@seudominio.com>" CRON_SECRET=<segredo>
+npx supabase functions deploy vehicle-profit   # detalhamento de lucro por veículo (não é usada pela interface)
 ```
-
-Agende `notify-due-accounts` (Dashboard > Edge Functions > Schedule, ou `pg_cron` + `pg_net`) enviando o header `x-cron-secret`.
-
-### Login com Google (opcional)
-
-Habilite o provider no Supabase e defina `enableGoogleLogin: true` em `environment.ts` (ou `ENABLE_GOOGLE_LOGIN=true` no deploy).
 
 ## Scripts
 
 | Comando | O que faz |
 | --- | --- |
 | `npm start` | Dev server |
-| `npm run build` | Build de produção (gera `environment.ts` a partir de `SUPABASE_URL`/`SUPABASE_ANON_KEY` se definidos) |
+| `npm run build` | Build de produção em `dist/jf-veiculos/browser` |
 | `npm run test:ci` | Testes unitários (Vitest) |
 | `npm run test:db` | Testes do banco: aplica as migrations em um Postgres em memória (PGlite) e valida venda, lucro, triggers e RLS |
 | `npm run test:e2e` | E2E Playwright (roda a UI contra uma API Supabase simulada; `npx playwright install chromium` na 1ª vez) |
@@ -78,8 +70,8 @@ E2E com backend real: `E2E_EMAIL=... E2E_PASSWORD=... npm run test:e2e`.
 
 ## Segurança
 
-- RLS em **todas** as tabelas, isolando empresas por `company_id` e restringindo escrita por perfil (coberto por `npm run test:db`: usuário da loja B não lê nem grava na loja A).
-- Empresa e perfil vêm de `app_metadata` (somente service role); o cliente não consegue se auto-promover (trigger `guard_profile_update`).
+- RLS em **todas** as tabelas, com escrita restrita por perfil (coberto por `npm run test:db`); a base continua isolando por `company_id`, então um segundo cliente poderia ser adicionado no futuro.
+- O primeiro cadastro vira administrador; os demais nascem inativos. Perfil, empresa e situação só mudam pelo administrador (trigger `guard_profile_update`).
 - Storage privado com URLs assinadas e prefixo `company_id/` validado por policy.
 - Auditoria (quem, o quê, quando, IP e navegador) via trigger.
 - Dados pessoais: CPF ofuscado em listagens e aviso de LGPD no backup.
@@ -91,9 +83,9 @@ E2E com backend real: `E2E_EMAIL=... E2E_PASSWORD=... npm run test:e2e`.
 
 ## Deploy
 
-**Supabase:** `supabase db push` + deploy das Edge Functions (acima).
+**Banco e autenticação:** `supabase db push` (e, se quiser, a Edge Function `vehicle-profit`).
 
-**Vercel / Netlify:** importe o repositório e defina as variáveis `SUPABASE_URL`, `SUPABASE_ANON_KEY` (e `ENABLE_GOOGLE_LOGIN`). `vercel.json` e `netlify.toml` já configuram build, SPA fallback e headers de segurança. Depois do 1º deploy, inclua a URL pública em *Authentication > URL Configuration* (Site URL e Redirect URLs).
+**Interface (Netlify):** importe o repositório no Netlify; o `netlify.toml` já define o build (`npm run build`), a pasta `dist/jf-veiculos/browser`, o fallback de SPA para `index.html` e os headers de segurança. Não há variáveis de ambiente: URL e chave publishable do Supabase ficam em `src/environments/environment.ts` (a chave publishable é pública por desenho; nunca coloque aqui a secret key nem o JWT secret). Depois de publicar, inclua o domínio do Netlify em *Authentication > URL Configuration* (Site URL e Redirect URLs, incluindo `/redefinir-senha`).
 
 ## Documentação
 

@@ -1,23 +1,19 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ROLE_LABELS, ROLE_OPTIONS } from '../../core/models/labels';
 import { AppRole, Profile } from '../../core/models/models';
 import { AuthService } from '../../core/services/auth.service';
 import { ToastService } from '../../core/services/toast.service';
 import { BadgeComponent } from '../../shared/ui/badge.component';
-import { FieldComponent } from '../../shared/ui/field.component';
-import { IconComponent } from '../../shared/ui/icon.component';
-import { ModalComponent } from '../../shared/ui/modal.component';
 import { SettingsService } from './settings.service';
 
 @Component({
   selector: 'app-users-tab',
-  imports: [ReactiveFormsModule, ModalComponent, FieldComponent, BadgeComponent, IconComponent],
+  imports: [BadgeComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="mb-4 flex items-center justify-between">
-      <p class="text-sm text-muted-foreground">{{ users().length }} usuário(s) na empresa</p>
-      @if (isAdmin()) { <button type="button" class="btn-primary" (click)="inviteOpen.set(true)"><ui-icon name="plus" [size]="16" />Convidar usuário</button> }
+    <div class="mb-4">
+      <p class="text-sm text-muted-foreground">{{ users().length }} usuário(s). Novas contas criadas pelo site ficam <strong>inativas</strong> até você ativá-las aqui.</p>
+      @if (pendingCount() > 0) { <p class="mt-1 text-sm font-medium text-warning" role="status">{{ pendingCount() }} conta(s) aguardando ativação.</p> }
     </div>
 
     <div class="card overflow-x-auto">
@@ -39,7 +35,7 @@ import { SettingsService } from './settings.service';
               </td>
               <td class="td">
                 @if (isAdmin() && u.id !== me()) {
-                  <button type="button" class="btn-ghost h-8 px-2" (click)="toggleActive(u)"><ui-badge [tone]="u.active ? 'success' : 'neutral'">{{ u.active ? 'Ativo' : 'Inativo' }}</ui-badge></button>
+                  <button type="button" class="btn-ghost h-8 px-2" (click)="toggleActive(u)"><ui-badge [tone]="u.active ? 'success' : 'warning'">{{ u.active ? 'Ativo' : 'Ativar' }}</ui-badge></button>
                 } @else { <ui-badge [tone]="u.active ? 'success' : 'neutral'">{{ u.active ? 'Ativo' : 'Inativo' }}</ui-badge> }
               </td>
             </tr>
@@ -58,40 +54,19 @@ import { SettingsService } from './settings.service';
         <li><strong class="text-foreground">Mecânico:</strong> oficina, fotos e avarias dos veículos.</li>
       </ul>
     </section>
-
-    <ui-modal [(open)]="inviteOpen" title="Convidar usuário" size="sm">
-      <form [formGroup]="form" class="space-y-3" novalidate>
-        <ui-field label="Nome" [control]="form.controls.full_name"><input class="input" formControlName="full_name" /></ui-field>
-        <ui-field label="E-mail" [control]="form.controls.email"><input class="input" type="email" formControlName="email" /></ui-field>
-        <ui-field label="Perfil" [control]="form.controls.role"><select class="input" formControlName="role">@for (o of roles; track o.value) { <option [value]="o.value">{{ o.label }}</option> }</select></ui-field>
-        <p class="text-xs text-muted-foreground">O usuário recebe um e-mail para definir a própria senha.</p>
-      </form>
-      <ng-container footer>
-        <button type="button" class="btn-outline" (click)="inviteOpen.set(false)">Cancelar</button>
-        <button type="button" class="btn-primary" [disabled]="busy()" (click)="invite()">{{ busy() ? 'Enviando...' : 'Enviar convite' }}</button>
-      </ng-container>
-    </ui-modal>
   `,
 })
 export class UsersTabComponent {
   private readonly service = inject(SettingsService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
-  private readonly fb = inject(FormBuilder);
 
   protected readonly roles = ROLE_OPTIONS;
   protected readonly roleLabels = ROLE_LABELS;
   protected readonly users = signal<Profile[]>([]);
-  protected readonly inviteOpen = signal(false);
-  protected readonly busy = signal(false);
+  protected readonly pendingCount = computed(() => this.users().filter((u) => !u.active).length);
   protected readonly isAdmin = computed(() => this.auth.hasRole('admin'));
   protected readonly me = computed(() => this.auth.profile()?.id);
-
-  protected readonly form = this.fb.nonNullable.group({
-    full_name: ['', [Validators.required, Validators.minLength(3)]],
-    email: ['', [Validators.required, Validators.email]],
-    role: this.fb.nonNullable.control<AppRole>('seller'),
-  });
 
   constructor() {
     void this.load();
@@ -111,19 +86,6 @@ export class UsersTabComponent {
 
   protected async toggleActive(u: Profile): Promise<void> {
     if (await this.toast.attempt(this.service.updateUser(u.id, { active: !u.active }).then(() => true))) await this.load();
-  }
-
-  protected async invite(): Promise<void> {
-    if (this.form.invalid) return this.form.markAllAsTouched();
-    this.busy.set(true);
-    const v = this.form.getRawValue();
-    const ok = await this.toast.attempt(this.service.inviteUser({ email: v.email.trim(), full_name: v.full_name.trim(), role: v.role }).then(() => true), 'Convite enviado.');
-    this.busy.set(false);
-    if (ok) {
-      this.inviteOpen.set(false);
-      this.form.reset({ full_name: '', email: '', role: 'seller' });
-      await this.load();
-    }
   }
 
   private async load(): Promise<void> {

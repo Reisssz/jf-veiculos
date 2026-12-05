@@ -32,23 +32,34 @@ before(async () => {
     grant all on all sequences in schema public to authenticated; grant execute on all functions in schema public to authenticated;
     grant usage on schema auth, storage to authenticated; grant execute on function auth.uid() to authenticated; grant select on storage.objects to authenticated;`);
 
-  await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values
-    ('${A}', 'a@a.com', '{"company_name":"Loja A","full_name":"Ana"}'), ('${B}', 'b@b.com', '{"company_name":"Loja B"}')`);
+  // A: owner (first sign-up). SELLER/MECHANIC sign up later and are activated by the admin.
+  await db.exec(`insert into auth.users (id, email, raw_user_meta_data) values ('${A}', 'a@a.com', '{"full_name":"Ana"}')`);
   companyA = (await q(`select company_id from profiles where id = '${A}'`))[0].company_id;
-  await db.exec(`insert into auth.users (id, email, raw_app_meta_data) values
-    ('${SELLER}', 's@a.com', '{"company_id":"${companyA}","role":"seller"}'), ('${MECHANIC}', 'm@a.com', '{"company_id":"${companyA}","role":"mechanic"}')`);
+  await db.exec(`insert into auth.users (id, email) values ('${SELLER}', 's@a.com'), ('${MECHANIC}', 'm@a.com'), ('${B}', 'b@b.com')`);
+  // replica mode skips triggers so fixtures can set roles/companies directly
+  await db.exec(`set session_replication_role = replica;
+    insert into companies (name) values ('Outra loja');
+    update profiles set active = true where id in ('${SELLER}', '${MECHANIC}');
+    update profiles set role = 'mechanic' where id = '${MECHANIC}';
+    update profiles set company_id = (select id from companies where name = 'Outra loja'), role = 'admin', active = true where id = '${B}';
+    set session_replication_role = origin;`);
 });
 
 describe('onboarding', () => {
-  it('creates a company, defaults and an admin on sign-up', async () => {
-    const [p] = await q(`select role from profiles where id = '${A}'`);
-    assert.equal(p.role, 'admin');
+  it('creates the JF Veículos company with defaults and makes the first account admin', async () => {
+    const [p] = await q(`select p.role, p.active, c.name from profiles p join companies c on c.id = p.company_id where p.id = '${A}'`);
+    assert.deepEqual([p.role, p.active, p.name], ['admin', true, 'JF Veículos']);
     assert.equal((await q(`select count(*)::int n from cost_centers where company_id = '${companyA}'`))[0].n, 6);
   });
 
-  it('uses app_metadata (server-side) to attach invited users to the company', async () => {
-    const [p] = await q(`select role, company_id from profiles where id = '${SELLER}'`);
-    assert.deepEqual([p.role, p.company_id], ['seller', companyA]);
+  it('puts later sign-ups in the same company, inactive until the admin activates them', async () => {
+    await db.exec(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000ee', 'x@a.com')`);
+    const [p] = await q(`select role, active, company_id from profiles where id = '00000000-0000-0000-0000-0000000000ee'`);
+    assert.deepEqual([p.role, p.active, p.company_id], ['seller', false, companyA]);
+    await as('00000000-0000-0000-0000-0000000000ee');
+    assert.equal((await q('select count(*)::int n from vehicles'))[0].n, 0);
+    assert.equal((await q('select count(*)::int n from profiles'))[0].n, 0);
+    await as(null);
   });
 });
 

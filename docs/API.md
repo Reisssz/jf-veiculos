@@ -47,17 +47,9 @@ Colunas de `vehicles` + custos por categoria (`workshop_cost`, …), `costs_tota
 | `financial_accounts_after` | Ao pagar: cria lançamento no caixa, (opcional) custo do veículo e a próxima ocorrência se recorrente |
 | `vehicles_before` / `log_vehicle_status` | `sold_date` automático e histórico de situação |
 | `audit_row` | Grava `audit_logs` com usuário, IP e user-agent |
-| `handle_new_user` | Cria empresa + admin no cadastro, ou usa `app_metadata` (convite) |
+| `handle_new_user` | Primeira conta: cria a empresa “JF Veículos” e vira admin ativo; demais contas entram na mesma empresa como vendedor **inativo** até o admin ativar |
 
 ## Edge Functions
-
-### `POST /functions/v1/invite-user`
-Admin cria usuário na própria empresa e dispara e-mail para definir senha.
-
-```json
-{ "email": "joao@loja.com", "full_name": "João", "role": "seller", "redirect_to": "https://app/redefinir-senha" }
-```
-Respostas: `200 { "ok": true }`, `401` não autenticado, `403` não é admin, `400` validação.
 
 ### `GET|POST /functions/v1/vehicle-profit?vehicle_id=<uuid>`
 Detalhamento autoritativo de lucro (realizado se vendido, projetado caso contrário).
@@ -67,9 +59,6 @@ Detalhamento autoritativo de lucro (realizado se vendido, projetado caso contrá
   "costs": { "workshop": 1000, "documentation": 300, "maintenance": 0, "preparation": 700, "commission": 0, "tax": 0, "other": 0 },
   "total_cost": 42000, "gross_profit": 12000, "net_profit": 10000, "margin_pct": 19.23, "days_in_stock": 20 }
 ```
-
-### `POST /functions/v1/notify-due-accounts`
-Resumo por e-mail (Resend) de contas vencidas ou que vencem em 3 dias para admin/financeiro de cada empresa. Requer header `x-cron-secret` e os secrets `RESEND_API_KEY`, `MAIL_FROM`, `CRON_SECRET`. Usa service role (não passa por RLS).
 
 ## Storage
 
