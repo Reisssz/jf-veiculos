@@ -2,5 +2,4 @@
 export const environment = {
   supabaseUrl: 'https://ozwejoowykmfhqnltrkc.supabase.co',
   supabaseAnonKey: 'sb_publishable_IEhZZ7t5v64Kp9ozMECR_A_h_RXAsw5',
-  enableGoogleLogin: false,
 };
