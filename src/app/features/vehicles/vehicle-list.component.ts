@@ -97,11 +97,11 @@ const PAGE_SIZE = 12;
       </ui-data-table>
     } @else {
       @if (loading()) {
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">@for (i of [1,2,3,4]; track i) { <div class="skeleton h-64"></div> }</div>
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">@for (i of [1,2,3,4]; track i) { <div class="skeleton h-64"></div> }</div>
       } @else if (!filtered().length) {
         <div class="card"><ui-empty-state icon="car" title="Nenhum veículo encontrado" description="Ajuste os filtros ou cadastre um novo veículo." /></div>
       } @else {
-        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           @for (v of pageRows(); track v.id) {
             <a [routerLink]="['/estoque', v.id]" class="card group overflow-hidden transition-shadow hover:shadow-md">
               <div class="relative aspect-[4/3] bg-muted">
@@ -116,7 +116,7 @@ const PAGE_SIZE = 12;
                 <p class="truncate font-semibold group-hover:text-primary">{{ v.brand }} {{ v.model }}</p>
                 <p class="truncate text-xs text-muted-foreground">{{ v.version || '—' }} · {{ v.year_manufacture }}/{{ v.year_model }} · {{ num(v.mileage) }} km</p>
                 <div class="flex items-end justify-between pt-1">
-                  <div><p class="text-lg font-semibold tabular-nums">{{ money(v.asking_price) }}</p>
+                  <div><p class="text-base font-semibold tabular-nums sm:text-lg">{{ money(v.asking_price) }}</p>
                     <p class="text-xs text-muted-foreground">Custo {{ money(v.total_cost) }}</p></div>
                   <span class="text-xs font-medium" [class]="v.projected_profit < 0 ? 'text-danger' : 'text-success'">{{ pct(v.projected_margin_pct) }}</span>
                 </div>

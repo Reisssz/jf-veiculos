@@ -7,16 +7,16 @@ import { IconComponent } from './icon.component';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <dialog #dlg (close)="onNativeClose()" (click)="onBackdrop($event)"
-            class="m-auto w-full rounded-xl border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/50"
+            class="m-0 mt-auto max-h-none w-full max-w-none rounded-t-2xl rounded-b-none border border-border bg-card p-0 text-foreground shadow-xl backdrop:bg-black/50 sm:m-auto sm:rounded-xl"
             [class]="widthClass()" [attr.aria-labelledby]="'modal-title'">
       @if (open()) {
-        <div class="flex max-h-[90vh] flex-col animate-in">
-          <header class="flex items-center justify-between border-b border-border px-5 py-3.5">
+        <div class="flex max-h-[92dvh] flex-col animate-in sm:max-h-[90vh]">
+          <header class="flex items-center justify-between border-b border-border px-4 py-3 sm:px-5 sm:py-3.5">
             <h2 id="modal-title" class="text-base font-semibold">{{ title() }}</h2>
             <button type="button" class="btn-icon" aria-label="Fechar" (click)="close()"><ui-icon name="x" /></button>
           </header>
-          <div class="overflow-y-auto px-5 py-4"><ng-content /></div>
-          <footer class="flex justify-end gap-2 border-t border-border px-5 py-3 empty:hidden"><ng-content select="[footer]" /></footer>
+          <div class="overflow-y-auto overscroll-contain px-4 py-4 sm:px-5"><ng-content /></div>
+          <footer class="flex justify-end gap-2 border-t border-border px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] empty:hidden max-sm:*:flex-1 sm:px-5"><ng-content select="[footer]" /></footer>
         </div>
       }
     </dialog>
@@ -39,7 +39,7 @@ export class ModalComponent {
   }
 
   protected widthClass(): string {
-    return { sm: 'max-w-sm', md: 'max-w-lg', lg: 'max-w-3xl', xl: 'max-w-5xl' }[this.size()];
+    return { sm: 'sm:max-w-sm', md: 'sm:max-w-lg', lg: 'sm:max-w-3xl', xl: 'sm:max-w-5xl' }[this.size()];
   }
 
   close(): void {

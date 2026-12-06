@@ -8,7 +8,7 @@ import { IconComponent } from './icon.component';
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="no-print pointer-events-none fixed right-4 bottom-4 z-[100] flex w-full max-w-sm flex-col gap-2" aria-live="polite">
+    <div class="no-print pointer-events-none fixed right-3 bottom-[calc(5rem+env(safe-area-inset-bottom))] left-3 z-[100] flex flex-col gap-2 sm:left-auto sm:w-full sm:max-w-sm lg:bottom-4" aria-live="polite">
       @for (t of toast.toasts(); track t.id) {
         <div class="pointer-events-auto animate-in flex items-start gap-3 rounded-lg border bg-card px-4 py-3 text-sm shadow-lg"
              [class]="t.kind === 'error' ? 'border-danger' : t.kind === 'success' ? 'border-success' : 'border-border'"

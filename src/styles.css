@@ -53,6 +53,14 @@
 @layer base {
   html {
     @apply bg-background text-foreground font-sans antialiased;
+    -webkit-text-size-adjust: 100%;
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+    overflow-x: hidden;
+  }
+  body {
+    overflow-x: hidden;
+    overscroll-behavior-y: none;
   }
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;
@@ -64,7 +72,7 @@
 }
 
 @utility btn {
-  @apply inline-flex h-9 items-center justify-center gap-2 rounded-md px-3.5 text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50;
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-md px-4 text-sm font-medium whitespace-nowrap transition-colors disabled:pointer-events-none disabled:opacity-50 sm:h-9 sm:px-3.5;
 }
 
 @layer components {
@@ -81,10 +89,11 @@
     @apply btn bg-danger text-white hover:opacity-90;
   }
   .btn-icon {
-    @apply inline-flex size-9 items-center justify-center rounded-md hover:bg-muted;
+    @apply inline-flex size-10 items-center justify-center rounded-md hover:bg-muted sm:size-9;
   }
+  /* 16px on phones prevents the iOS focus zoom */
   .input {
-    @apply h-9 w-full rounded-md border border-border bg-card px-3 text-sm placeholder:text-muted-foreground disabled:opacity-60;
+    @apply h-11 w-full rounded-md border border-border bg-card px-3 text-base placeholder:text-muted-foreground disabled:opacity-60 sm:h-9 sm:text-sm;
   }
   textarea.input {
     @apply h-auto py-2;
@@ -105,7 +114,7 @@
     @apply px-3 py-2.5 text-sm;
   }
   .tab {
-    @apply inline-flex h-9 items-center rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted;
+    @apply inline-flex h-10 shrink-0 items-center rounded-md px-3 text-sm font-medium whitespace-nowrap text-muted-foreground hover:bg-muted sm:h-9;
   }
   .tab-active {
     @apply bg-accent text-primary;
@@ -124,6 +133,18 @@
 
 @media print {
   .no-print { display: none !important; }
+}
+
+/* Touch devices: compact buttons used inside rows still get a comfortable hit area */
+@media (pointer: coarse) {
+  button.h-8, a.h-8 { min-height: 2.5rem; }
+  button.size-8 { min-width: 2.5rem; min-height: 2.5rem; }
+  input[type='checkbox'] { width: 1.25rem; height: 1.25rem; }
+}
+
+@media (max-width: 639px) {
+  .input.w-auto { width: 100%; }
+  input[type='date'], input[type='month'] { min-width: 0; }
 }
 
 @layer components {

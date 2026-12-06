@@ -27,13 +27,13 @@ test.describe('authenticated shell (mocked API)', () => {
     await page.screenshot({ path: `test-results/dashboard-${testInfo.project.name}.png`, fullPage: true });
   });
 
-  test('stock list filters by search and switches to table', async ({ page }) => {
+  test('stock list filters by search and switches to table', async ({ page, isMobile }) => {
     await page.goto('/estoque');
     await expect(page.getByText('4 de 4 veículos')).toBeVisible();
     await page.getByLabel('Buscar veículos').fill('corolla');
     await expect(page.getByText('1 de 4 veículos')).toBeVisible();
     await page.getByRole('button', { name: 'Tabela' }).click();
-    await expect(page.getByRole('columnheader', { name: /Custo total/ })).toBeVisible();
+    await expect(isMobile ? page.locator('dt', { hasText: 'Custo total' }).first() : page.getByRole('columnheader', { name: /Custo total/ })).toBeVisible();
     await page.screenshot({ path: 'test-results/stock.png', fullPage: true });
   });
 
@@ -55,7 +55,7 @@ test.describe('authenticated shell (mocked API)', () => {
       await expect(page.getByRole('button', { name: 'Expandir menu' })).toBeVisible();
     } else {
       await page.getByRole('button', { name: 'Abrir menu' }).click();
-      await expect(page.getByRole('link', { name: 'Estoque' })).toBeVisible();
+      await expect(page.locator('aside').getByRole('link', { name: 'Estoque' })).toBeVisible();
     }
     await page.screenshot({ path: `test-results/dark-${testInfo.project.name}.png` });
   });

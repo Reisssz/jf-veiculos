@@ -6,7 +6,7 @@ import { IconComponent } from './icon.component';
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="card p-4">
+    <div class="card p-3 sm:p-4">
       <div class="flex items-center justify-between text-muted-foreground">
         <span class="text-xs font-medium">{{ label() }}</span>
         <ui-icon [name]="icon()" [size]="16" />
@@ -14,7 +14,7 @@ import { IconComponent } from './icon.component';
       @if (loading()) {
         <div class="skeleton mt-2 h-7 w-28"></div>
       } @else {
-        <p class="mt-1.5 text-2xl font-semibold tracking-tight tabular-nums" [class]="valueClass()">{{ value() }}</p>
+        <p class="mt-1.5 text-xl font-semibold tracking-tight tabular-nums break-words sm:text-2xl" [class]="valueClass()">{{ value() }}</p>
         @if (hint()) { <p class="mt-0.5 text-xs text-muted-foreground">{{ hint() }}</p> }
       }
     </div>

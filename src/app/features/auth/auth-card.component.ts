@@ -6,7 +6,7 @@ import { IconComponent } from '../../shared/ui/icon.component';
   imports: [IconComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="flex min-h-screen items-center justify-center p-4">
+    <div class="flex min-h-dvh items-center justify-center p-4">
       <main class="card animate-in w-full max-w-md p-6 shadow-sm sm:p-8">
         <div class="mb-6 flex items-center gap-3">
           <span class="flex size-10 items-center justify-center rounded-xl bg-primary text-primary-foreground"><ui-icon name="car" [size]="22" /></span>

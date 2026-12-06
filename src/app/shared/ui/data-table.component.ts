@@ -24,7 +24,7 @@ export class CellDirective {
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <div class="card overflow-hidden">
-      <div class="overflow-x-auto">
+      <div class="hidden overflow-x-auto md:block">
         <table class="w-full min-w-max text-left">
           <thead class="border-b border-border bg-muted/50">
             <tr>
@@ -65,6 +65,33 @@ export class CellDirective {
           </tbody>
         </table>
       </div>
+      <div class="divide-y divide-border md:hidden">
+        @if (loading()) {
+          @for (i of skeletonRows; track i) { <div class="space-y-2 p-3"><div class="skeleton h-4 w-2/3"></div><div class="skeleton h-3 w-full"></div></div> }
+        } @else {
+          @for (row of pageRows(); track trackFn(row, $index)) {
+            <div class="space-y-2 p-3 active:bg-muted/50" [class.cursor-pointer]="clickable()" [attr.tabindex]="clickable() ? 0 : null"
+                 (click)="clickable() && rowClick.emit(row)" (keydown.enter)="clickable() && rowClick.emit(row)">
+              @if (columns()[0]; as first) {
+                <div class="font-medium break-words"><ng-container [ngTemplateOutlet]="cellContent" [ngTemplateOutletContext]="{ col: first, row: row }" /></div>
+              }
+              <dl class="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">
+                @for (c of detailColumns(); track c.key) {
+                  <div class="min-w-0"><dt class="text-xs text-muted-foreground">{{ c.label }}</dt>
+                    <dd class="break-words"><ng-container [ngTemplateOutlet]="cellContent" [ngTemplateOutletContext]="{ col: c, row: row }" /></dd></div>
+                }
+              </dl>
+              @if (actionColumns().length) {
+                <div class="flex flex-wrap items-center justify-end gap-1 pt-1" (click)="$event.stopPropagation()">
+                  @for (c of actionColumns(); track c.key) { <ng-container [ngTemplateOutlet]="cellContent" [ngTemplateOutletContext]="{ col: c, row: row }" /> }
+                </div>
+              }
+            </div>
+          } @empty {
+            <p class="px-3 py-12 text-center text-sm text-muted-foreground">{{ emptyText() }}</p>
+          }
+        }
+      </div>
       @if (!loading() && sorted().length > pageSize()) {
         <div class="flex flex-wrap items-center justify-between gap-2 border-t border-border px-3 py-2 text-xs text-muted-foreground">
           <span>{{ from() }}–{{ to() }} de {{ sorted().length }}</span>
@@ -76,6 +103,11 @@ export class CellDirective {
         </div>
       }
     </div>
+    <ng-template #cellContent let-c="col" let-row="row">
+      @if (templateFor(c.key); as tpl) {
+        <ng-container [ngTemplateOutlet]="tpl" [ngTemplateOutletContext]="{ $implicit: row }" />
+      } @else { {{ display(c, row) }} }
+    </ng-template>
   `,
 })
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -109,6 +141,10 @@ export class DataTableComponent<T extends Record<string, any>> {
       return (typeof va === 'number' && typeof vb === 'number' ? va - vb : String(va).localeCompare(String(vb), 'pt-BR')) * dir;
     });
   });
+
+  /** Phone layout: first column is the card title, unlabeled columns are row actions. */
+  protected readonly detailColumns = computed(() => this.columns().slice(1).filter((c) => c.label !== ''));
+  protected readonly actionColumns = computed(() => this.columns().slice(1).filter((c) => c.label === ''));
 
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.sorted().length / this.pageSize())));
   protected readonly pageRows = computed(() => {

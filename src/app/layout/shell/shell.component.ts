@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, computed, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, computed, effect, inject, signal } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter } from 'rxjs';
 import { ROLE_LABELS } from '../../core/models/labels';
@@ -57,7 +57,7 @@ interface Crumb {
     </aside>
 
     <div class="transition-all duration-200" [class]="collapsed() ? 'lg:pl-16' : 'lg:pl-60'">
-      <header class="no-print sticky top-0 z-20 flex h-14 items-center gap-2 border-b border-border bg-card/90 px-4 backdrop-blur">
+      <header class="no-print sticky top-0 z-20 flex h-14 items-center gap-1 border-b border-border bg-card/90 px-2 pt-[env(safe-area-inset-top)] backdrop-blur sm:gap-2 sm:px-4">
         <button type="button" class="btn-icon lg:hidden" aria-label="Abrir menu" (click)="mobileOpen.set(true)"><ui-icon name="menu" /></button>
 
         <nav aria-label="Breadcrumb" class="hidden min-w-0 flex-1 items-center gap-1.5 text-sm text-muted-foreground sm:flex">
@@ -66,7 +66,7 @@ interface Crumb {
             @else { <a [routerLink]="c.url" class="hover:text-foreground">{{ c.label }}</a><ui-icon name="chevron-right" [size]="14" /> }
           }
         </nav>
-        <span class="flex-1 sm:hidden"></span>
+        <span class="min-w-0 flex-1 truncate text-base font-semibold sm:hidden">{{ pageTitle() }}</span>
 
         <button type="button" class="btn-outline hidden w-56 justify-between text-muted-foreground md:inline-flex" (click)="palette.set(true)" aria-label="Busca global">
           <span class="flex items-center gap-2"><ui-icon name="search" [size]="15" />Buscar...</span>
@@ -82,7 +82,7 @@ interface Crumb {
             }
           </button>
           @if (bellOpen()) {
-            <div class="animate-in absolute right-0 mt-2 w-80 max-w-[90vw] rounded-xl border border-border bg-card shadow-xl" (click)="$event.stopPropagation()">
+            <div class="animate-in absolute right-0 mt-2 w-80 rounded-xl border border-border bg-card shadow-xl max-sm:fixed max-sm:inset-x-2 max-sm:top-14 max-sm:mt-0 max-sm:w-auto" (click)="$event.stopPropagation()">
               <div class="flex items-center justify-between border-b border-border px-4 py-2.5">
                 <span class="text-sm font-semibold">Notificações</span>
                 <button type="button" class="text-xs text-primary hover:underline" (click)="notifications.markAllRead()">Marcar todas como lidas</button>
@@ -118,7 +118,7 @@ interface Crumb {
             <span class="flex size-8 items-center justify-center rounded-full bg-primary text-xs font-semibold text-primary-foreground">{{ initials() }}</span>
           </button>
           @if (userOpen()) {
-            <div class="animate-in absolute right-0 mt-2 w-60 rounded-xl border border-border bg-card p-1 shadow-xl" (click)="$event.stopPropagation()">
+            <div class="animate-in absolute right-0 mt-2 w-60 rounded-xl border border-border bg-card p-1 shadow-xl max-sm:fixed max-sm:top-14 max-sm:right-2 max-sm:mt-0" (click)="$event.stopPropagation()">
               <div class="px-3 py-2">
                 <p class="truncate text-sm font-medium">{{ auth.profile()?.full_name }}</p>
                 <p class="truncate text-xs text-muted-foreground">{{ auth.user()?.email }} · {{ roleLabel() }}</p>
@@ -129,8 +129,19 @@ interface Crumb {
         </div>
       </header>
 
-      <main id="main" class="mx-auto max-w-7xl p-4 sm:p-6" tabindex="-1"><router-outlet /></main>
+      <main id="main" class="mx-auto max-w-7xl min-w-0 p-3 pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:p-6 lg:pb-6" tabindex="-1"><router-outlet /></main>
     </div>
+
+    <nav class="no-print fixed inset-x-0 bottom-0 z-20 flex border-t border-border bg-card/95 pb-[env(safe-area-inset-bottom)] backdrop-blur lg:hidden" aria-label="Atalhos">
+      @for (item of bottomNav(); track item.path) {
+        <a [routerLink]="item.path" routerLinkActive="text-primary" class="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-muted-foreground">
+          <ui-icon [name]="item.icon" [size]="22" /><span class="max-w-full truncate">{{ item.label }}</span>
+        </a>
+      }
+      <button type="button" class="flex h-16 min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium text-muted-foreground" (click)="mobileOpen.set(true)">
+        <ui-icon name="menu" [size]="22" /><span>Menu</span>
+      </button>
+    </nav>
 
     <app-command-palette [(open)]="palette" />
   `,
@@ -151,6 +162,8 @@ export class ShellComponent {
   protected readonly crumbs = signal<Crumb[]>([]);
 
   protected readonly nav = computed(() => NAV_ITEMS.filter((n) => this.auth.hasRole(...n.roles)));
+  protected readonly bottomNav = computed(() => this.nav().slice(0, 4));
+  protected readonly pageTitle = computed(() => this.crumbs().at(-1)?.label ?? this.auth.company()?.name ?? 'JF Veículos');
   protected readonly roleLabel = computed(() => ROLE_LABELS[this.auth.role() ?? 'seller']);
   protected readonly initials = computed(() =>
     (this.auth.profile()?.full_name ?? '?').split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]!.toUpperCase()).join(''),
@@ -159,7 +172,13 @@ export class ShellComponent {
 
   constructor() {
     this.crumbs.set(this.buildCrumbs());
-    this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => this.crumbs.set(this.buildCrumbs()));
+    this.router.events.pipe(filter((e) => e instanceof NavigationEnd)).subscribe(() => {
+      this.crumbs.set(this.buildCrumbs());
+      this.mobileOpen.set(false);
+    });
+    effect(() => {
+      document.body.style.overflow = this.mobileOpen() ? 'hidden' : '';
+    });
     void this.notifications.start();
   }
 
