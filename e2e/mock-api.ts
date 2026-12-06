@@ -50,6 +50,7 @@ export async function mockBackend(page: Page, role = 'admin'): Promise<void> {
     const rows = (list: unknown[]) => json(wantsObject ? list[0] ?? null : list);
 
     if (path.endsWith('/rest/v1/profiles')) return rows([{ ...PROFILE, role }]);
+    if (path.endsWith('/rest/v1/companies')) return rows([PROFILE.company]);
     if (path.endsWith('/rpc/dashboard_kpis')) return json(KPIS);
     if (path.endsWith('/rpc/generate_alerts')) return json(0);
     if (path.endsWith('/rpc/dre')) return json(DRE);

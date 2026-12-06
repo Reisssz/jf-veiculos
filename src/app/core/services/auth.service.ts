@@ -44,14 +44,22 @@ export class AuthService {
     const uid = this.session()?.user.id;
     if (!uid) return;
     const sb = await this.client();
-    const { data } = await sb.from('profiles').select('*, company:companies!profiles_company_id_fkey(*)').eq('id', uid).maybeSingle();
+    const { data, error } = await sb.from('profiles').select('*').eq('id', uid).maybeSingle();
+    if (error) {
+      await sb.auth.signOut();
+      throw error;
+    }
     if (!data) {
       await sb.auth.signOut();
       return;
     }
-    const { company, ...profile } = data as Profile & { company: Company };
-    this.profile.set(profile);
-    this.company.set(company);
+    const { data: company, error: companyError } = await sb.from('companies').select('*').eq('id', (data as Profile).company_id).maybeSingle();
+    if (companyError) {
+      await sb.auth.signOut();
+      throw companyError;
+    }
+    this.profile.set(data as Profile);
+    this.company.set(company as Company | null);
   }
 
   async refreshCompany(): Promise<void> {
