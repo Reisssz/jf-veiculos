@@ -20,6 +20,8 @@ test.describe('authenticated shell (mocked API)', () => {
     await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible();
     await expect(page.getByText('Veículos em estoque')).toBeVisible();
     await expect(page.getByText('Patrimônio em estoque')).toBeVisible();
+    await expect(page.getByText('Saldo do período')).toBeVisible();
+    await expect(page.getByText('Entradas R$').first()).toBeVisible();
     await expect(page.getByRole('img', { name: /pizza/ })).toBeVisible();
     await expect(page.getByRole('img', { name: /barras/ })).toBeVisible();
     await expect(page.getByRole('img', { name: /linha/ })).toBeVisible();

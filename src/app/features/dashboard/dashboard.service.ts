@@ -11,4 +11,14 @@ export class DashboardService {
     if (error) throw error;
     return data as DashboardKpis;
   }
+
+  /** Cash in/out of the month (same source as Financeiro > Entradas e saídas). */
+  async cashTotals(yyyyMm: string): Promise<{ income: number; expense: number }> {
+    const [y, m] = yyyyMm.split('-').map(Number);
+    const last = new Date(y, m, 0).getDate();
+    const { data, error } = await this.sb.rpc('cash_flow', { p_from: `${yyyyMm}-01`, p_to: `${yyyyMm}-${String(last).padStart(2, '0')}`, p_period: 'month' });
+    if (error) throw error;
+    const rows = data as { income: number; expense: number }[];
+    return { income: rows.reduce((s, r) => s + r.income, 0), expense: rows.reduce((s, r) => s + r.expense, 0) };
+  }
 }

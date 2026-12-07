@@ -37,6 +37,11 @@ const FUNNEL_LABELS: Record<string, string> = { lead: 'Leads', visit: 'Visitas',
       <ui-kpi-card label="Lucro líquido do mês" icon="trend" [loading]="loading()" [value]="fmt(k()?.net_profit_month)"
                    [valueClass]="(k()?.net_profit_month ?? 0) < 0 ? 'text-danger' : 'text-success'"
                    [hint]="'Veículos ' + fmt(k()?.vehicle_profit_month) + ' − despesas ' + fmt(k()?.operating_expenses_month)" />
+      @if (canSeeCash()) {
+        <ui-kpi-card label="Saldo do período" icon="dollar" [loading]="loading()" [value]="fmt(balance())"
+                     [valueClass]="balance() < 0 ? 'text-danger' : 'text-success'"
+                     [hint]="'Entradas ' + fmt(cash()?.income) + ' · Saídas ' + fmt(cash()?.expense)" />
+      }
       <ui-kpi-card label="Ticket médio" icon="tag" [loading]="loading()" [value]="fmt(k()?.avg_ticket)" />
       <ui-kpi-card label="Giro médio de estoque" icon="clock" [loading]="loading()" [value]="fmtNum(k()?.avg_turnover_days) + ' dias'" hint="Últimos 12 meses" />
       <ui-kpi-card label="A pagar (7 dias)" icon="alert" [loading]="loading()" [value]="fmt(k()?.payable_due)"
@@ -104,6 +109,9 @@ export class DashboardComponent {
   protected readonly month = signal(todayIso().slice(0, 7));
   protected readonly k = signal<DashboardKpis | null>(null);
   protected readonly loading = signal(true);
+  protected readonly cash = signal<{ income: number; expense: number } | null>(null);
+  protected readonly canSeeCash = computed(() => this.auth.hasRole('admin', 'manager', 'finance'));
+  protected readonly balance = computed(() => (this.cash()?.income ?? 0) - (this.cash()?.expense ?? 0));
 
   protected readonly firstName = computed(() => (this.auth.profile()?.full_name ?? '').split(' ')[0]);
   protected readonly margin = computed(() => {
@@ -168,8 +176,12 @@ export class DashboardComponent {
 
   private async load(): Promise<void> {
     this.loading.set(true);
-    const data = await this.toast.attempt(this.service.kpis(`${this.month()}-01`));
+    const [data, cash] = await Promise.all([
+      this.toast.attempt(this.service.kpis(`${this.month()}-01`)),
+      this.canSeeCash() ? this.service.cashTotals(this.month()).catch(() => null) : Promise.resolve(null),
+    ]);
     if (data) this.k.set(data);
+    this.cash.set(cash);
     this.loading.set(false);
   }
 

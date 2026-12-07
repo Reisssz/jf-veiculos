@@ -54,6 +54,7 @@ export async function mockBackend(page: Page, role = 'admin'): Promise<void> {
     if (path.endsWith('/rpc/dashboard_kpis')) return json(KPIS);
     if (path.endsWith('/rpc/generate_alerts')) return json(0);
     if (path.endsWith('/rpc/dre')) return json(DRE);
+    if (path.endsWith('/rpc/cash_flow')) return json([{ period: '2026-12-01', income: 52000, expense: 18500, balance: 33500 }]);
     if (path.endsWith('/v_vehicle_financials')) return rows(VEHICLES);
     if (path.includes('/rest/v1/notifications')) return json([{ id: 'n-1', kind: 'account_overdue', title: 'Conta vencida', body: 'Aluguel – R$ 6500.00', link: '/financeiro/contas', read_at: null, created_at: '2026-12-01T10:00:00Z' }]);
     if (path.includes('/rest/v1/')) return rows([]);
