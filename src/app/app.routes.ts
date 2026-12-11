@@ -39,6 +39,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/reports/reports.component').then((m) => m.ReportsComponent),
       },
       {
+        path: 'notificacoes', data: { breadcrumb: 'Notificações' }, title: 'Notificações push',
+        loadComponent: () => import('./features/notifications/push-settings.component').then((m) => m.PushSettingsComponent),
+      },
+      {
         path: 'configuracoes', canActivate: [roleGuard], data: { roles: MODULE_ROLES.settings, breadcrumb: 'Configurações' }, title: 'Configurações',
         loadComponent: () => import('./features/settings/settings.component').then((m) => m.SettingsComponent),
       },

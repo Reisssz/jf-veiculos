@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 import { AppNotification } from '../models/models';
 import { AuthService } from './auth.service';
+import { PushService } from './push.service';
 import { SupabaseService } from './supabase.service';
 import { ToastService } from './toast.service';
 
@@ -10,12 +11,12 @@ export class NotificationService {
   private readonly sb = inject(SupabaseService).client;
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
+  private readonly push = inject(PushService);
   private channel: RealtimeChannel | null = null;
   private timer: ReturnType<typeof setInterval> | null = null;
 
   readonly items = signal<AppNotification[]>([]);
   readonly unread = computed(() => this.items().filter((n) => !n.read_at).length);
-  readonly browserPushEnabled = signal(typeof Notification !== 'undefined' && Notification.permission === 'granted');
 
   /** Generates alerts server-side, loads them and listens for new ones in real time. */
   async start(): Promise<void> {
@@ -24,6 +25,7 @@ export class NotificationService {
 
     await this.sb.rpc('generate_alerts');
     await this.load();
+    void this.push.refresh();
 
     this.channel = this.sb
       .channel(`notifications:${companyId}`)
@@ -31,7 +33,6 @@ export class NotificationService {
         const n = payload.new as AppNotification;
         this.items.update((list) => [n, ...list]);
         this.toast.info(n.title);
-        if (this.browserPushEnabled()) new Notification(n.title, { body: n.body ?? undefined });
       })
       .subscribe();
 
@@ -63,11 +64,5 @@ export class NotificationService {
     const readAt = new Date().toISOString();
     this.items.update((list) => list.map((n) => ({ ...n, read_at: n.read_at ?? readAt })));
     await this.sb.from('notifications').update({ read_at: readAt }).in('id', ids);
-  }
-
-  async enableBrowserPush(): Promise<void> {
-    if (typeof Notification === 'undefined') return;
-    const permission = await Notification.requestPermission();
-    this.browserPushEnabled.set(permission === 'granted');
   }
 }

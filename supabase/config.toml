@@ -21,3 +21,7 @@ enable_confirmations = false
 [db.seed]
 enabled = true
 sql_paths = ["./seed.sql"]
+
+# A função valida o chamador sozinha (usuário logado no teste, x-cron-secret no agendador).
+[functions.push]
+verify_jwt = false

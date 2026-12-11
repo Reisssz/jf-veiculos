@@ -101,9 +101,9 @@ interface Crumb {
                 } @empty { <li class="px-4 py-8 text-center text-sm text-muted-foreground">Sem notificações.</li> }
               </ul>
               <div class="border-t border-border p-2">
-                <button type="button" class="btn-ghost w-full text-xs" [disabled]="notifications.browserPushEnabled()" (click)="notifications.enableBrowserPush()">
-                  {{ notifications.browserPushEnabled() ? 'Alertas do navegador ativados' : 'Ativar alertas do navegador' }}
-                </button>
+                <a routerLink="/notificacoes" class="btn-ghost w-full text-xs" (click)="bellOpen.set(false)">
+                  <ui-icon name="bell" [size]="14" />Notificações push (aparelho e teste)
+                </a>
               </div>
             </div>
           }

@@ -130,6 +130,16 @@ describe('sale flow', () => {
     assert.ok(first >= 1);
     assert.equal((await q('select generate_alerts() n'))[0].n, 0);
   });
+
+  it('keeps one push subscription per device, owned by the last user to register it', async () => {
+    await as(A);
+    await db.exec(`select save_push_subscription('https://push.example/1', 'k1', 'a1')`);
+    await as(SELLER);
+    await db.exec(`select save_push_subscription('https://push.example/1', 'k2', 'a2')`);
+    assert.equal((await q('select count(*)::int n from push_subscriptions'))[0].n, 1);
+    await as(A);
+    assert.equal((await q('select count(*)::int n from push_subscriptions'))[0].n, 0);
+  });
 });
 
 describe('row level security', () => {

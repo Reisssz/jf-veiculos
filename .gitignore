@@ -47,3 +47,6 @@ Thumbs.db
 test-results/
 playwright-report/
 
+# Supabase function secrets (VAPID private key etc.)
+supabase/.env.push
+
