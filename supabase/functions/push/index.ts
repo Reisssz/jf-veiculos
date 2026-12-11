@@ -1,8 +1,16 @@
 // POST { action: 'test' }     -> (usuário logado) envia um push de teste ao(s) aparelho(s) dele após 10 s
 // POST { action: 'dispatch' } -> (agendador, header x-cron-secret) gera alertas e envia os push pendentes
 import webpush from 'npm:web-push@3.6.7';
-import type { SupabaseClient } from 'npm:@supabase/supabase-js@2';
-import { corsHeaders, json, serviceClient } from '../_shared/clients.ts';
+import { createClient, type SupabaseClient } from 'npm:@supabase/supabase-js@2';
+
+// Autocontida (sem ../_shared) para poder ser colada no editor de Edge Functions do painel.
+const corsHeaders = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+const serviceClient = () => createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!);
 
 declare const EdgeRuntime: { waitUntil(promise: Promise<unknown>): void };
 
