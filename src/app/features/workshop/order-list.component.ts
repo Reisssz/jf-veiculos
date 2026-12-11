@@ -93,7 +93,7 @@ export class OrderListComponent {
 
   protected readonly form = this.fb.nonNullable.group({
     vehicle_id: ['', Validators.required],
-    description: ['', [Validators.required, Validators.maxLength(200)]],
+    description: ['', Validators.required],
     mechanic_id: [''],
     notes: [''],
   });

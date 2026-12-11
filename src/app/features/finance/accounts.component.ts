@@ -201,7 +201,7 @@ export class AccountsComponent {
   ];
 
   protected readonly form = this.fb.nonNullable.group({
-    description: ['', [Validators.required, Validators.maxLength(160)]],
+    description: ['', Validators.required],
     amount: this.fb.nonNullable.control(0, [Validators.required, Validators.min(0.01)]),
     due_date: this.fb.control<string | null>(todayIso(), Validators.required),
     category_id: [''],

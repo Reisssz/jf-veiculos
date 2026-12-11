@@ -126,7 +126,7 @@ export class CustomerDetailComponent {
 
   protected readonly form = this.fb.nonNullable.group({
     type: this.fb.nonNullable.control<InteractionType>('call'),
-    description: ['', [Validators.required, Validators.maxLength(300)]],
+    description: ['', Validators.required],
     due_date: this.fb.control<string | null>(null),
   });
 

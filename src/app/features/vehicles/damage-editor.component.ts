@@ -109,7 +109,7 @@ export class DamageEditorComponent {
   private origin: { x: number; y: number } | null = null;
 
   protected readonly form = this.fb.nonNullable.group({
-    description: ['', [Validators.required, Validators.maxLength(200)]],
+    description: ['', Validators.required],
     severity: this.fb.nonNullable.control<DamageSeverity>('minor'),
     repair_estimate: this.fb.nonNullable.control(0, Validators.min(0)),
   });

@@ -132,7 +132,7 @@ export class TransactionsComponent {
   protected readonly form = this.fb.nonNullable.group({
     kind: this.fb.nonNullable.control<TxKind>('expense'),
     amount: this.fb.nonNullable.control(0, [Validators.required, Validators.min(0.01)]),
-    description: ['', [Validators.required, Validators.maxLength(160)]],
+    description: ['', Validators.required],
     occurred_on: this.fb.control<string | null>(todayIso(), Validators.required),
     payment_method: this.fb.nonNullable.control<PaymentMethod | ''>(''),
     category_id: [''],
