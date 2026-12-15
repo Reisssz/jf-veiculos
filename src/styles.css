@@ -56,11 +56,6 @@
     -webkit-text-size-adjust: 100%;
     -webkit-tap-highlight-color: transparent;
     touch-action: manipulation;
-    overflow-x: hidden;
-  }
-  body {
-    overflow-x: hidden;
-    overscroll-behavior-y: none;
   }
   *:focus-visible {
     @apply outline-2 outline-offset-2 outline-primary;

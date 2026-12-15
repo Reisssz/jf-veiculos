@@ -12,6 +12,7 @@ import { stockAgeLevel } from '../../core/utils/calc';
 import { addDays, formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent, todayIso } from '../../core/utils/format';
 import { BadgeComponent, StatusBadgeComponent } from '../../shared/ui/badge.component';
 import { CurrencyInputComponent } from '../../shared/ui/currency-input.component';
+import { DateInputComponent } from '../../shared/ui/date-input.component';
 import { IconComponent } from '../../shared/ui/icon.component';
 import { ModalComponent } from '../../shared/ui/modal.component';
 import { VehicleCostsTabComponent } from './vehicle-costs-tab.component';
@@ -25,7 +26,7 @@ type Tab = 'summary' | 'photos' | 'damages' | 'documents' | 'costs' | 'history';
 @Component({
   selector: 'app-vehicle-detail',
   imports: [
-    FormsModule, RouterLink, StatusBadgeComponent, BadgeComponent, IconComponent, ModalComponent, CurrencyInputComponent,
+    FormsModule, RouterLink, StatusBadgeComponent, BadgeComponent, IconComponent, ModalComponent, CurrencyInputComponent, DateInputComponent,
     VehiclePhotosTabComponent, VehicleDamagesTabComponent, VehicleDocumentsTabComponent, VehicleCostsTabComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -44,11 +45,14 @@ type Tab = 'summary' | 'photos' | 'damages' | 'documents' | 'costs' | 'history';
         </div>
         <div class="flex flex-wrap gap-2">
           @if (canEdit()) {
+            @if (v.status !== 'sold') {
+              <button type="button" class="btn-primary" (click)="openSold()"><ui-icon name="check" [size]="16" />Marcar como vendido</button>
+            }
             <button type="button" class="btn-outline" (click)="openStatus()"><ui-icon name="repeat" [size]="16" />Alterar situação</button>
             <a [routerLink]="['editar']" class="btn-outline"><ui-icon name="edit" [size]="16" />Editar</a>
           }
           @if (canSell() && v.status !== 'sold') {
-            <a routerLink="/negociacoes/nova" [queryParams]="{ vehicleId: v.id }" class="btn-primary"><ui-icon name="dollar" [size]="16" />Nova negociação</a>
+            <a routerLink="/negociacoes/nova" [queryParams]="{ vehicleId: v.id }" class="btn-outline"><ui-icon name="dollar" [size]="16" />Nova negociação</a>
           }
           @if (canDelete()) { <button type="button" class="btn-icon text-danger" aria-label="Excluir veículo" (click)="remove()"><ui-icon name="trash" /></button> }
         </div>
@@ -120,6 +124,18 @@ type Tab = 'summary' | 'photos' | 'damages' | 'documents' | 'costs' | 'history';
         }
       }
 
+      <ui-modal [(open)]="soldOpen" title="Marcar como vendido" size="sm">
+        <div class="space-y-3">
+          <label><span class="label">Valor de venda</span><ui-currency-input [ngModel]="soldPrice()" (ngModelChange)="soldPrice.set($event)" /></label>
+          <label><span class="label">Data da venda</span><ui-date-input [ngModel]="soldDate()" (ngModelChange)="soldDate.set($event)" /></label>
+          <p class="rounded-lg bg-muted p-3 text-xs text-muted-foreground">Venda direta: o veículo sai do estoque e o lucro é calculado com o custo atual. Não gera comissão, impostos nem contas a receber; para isso use uma negociação.</p>
+        </div>
+        <ng-container footer>
+          <button type="button" class="btn-outline" (click)="soldOpen.set(false)">Cancelar</button>
+          <button type="button" class="btn-primary" [disabled]="busy()" (click)="confirmSold()">{{ busy() ? 'Salvando...' : 'Confirmar venda' }}</button>
+        </ng-container>
+      </ui-modal>
+
       <ui-modal [(open)]="statusOpen" title="Alterar situação" size="sm">
         <div class="space-y-3">
           <label><span class="label">Nova situação</span>
@@ -160,6 +176,10 @@ export class VehicleDetailComponent {
   protected readonly statusOpen = signal(false);
   protected readonly newStatus = signal<VehicleStatus>('available');
   protected readonly salePrice = signal<number | null>(null);
+  protected readonly soldOpen = signal(false);
+  protected readonly soldPrice = signal<number | null>(null);
+  protected readonly soldDate = signal<string | null>(todayIso());
+  protected readonly busy = signal(false);
 
   protected readonly tabs: { id: Tab; label: string }[] = [
     { id: 'summary', label: 'Resumo' }, { id: 'photos', label: 'Fotos' }, { id: 'damages', label: 'Avarias' },
@@ -243,6 +263,32 @@ export class VehicleDetailComponent {
     this.newStatus.set(v.status);
     this.salePrice.set(v.sale_price ?? v.asking_price);
     this.statusOpen.set(true);
+  }
+
+  protected openSold(): void {
+    const v = this.v();
+    if (!v) return;
+    this.soldPrice.set(v.asking_price > 0 ? v.asking_price : null);
+    this.soldDate.set(todayIso());
+    this.soldOpen.set(true);
+  }
+
+  protected async confirmSold(): Promise<void> {
+    const v = this.v();
+    const price = this.soldPrice();
+    const date = this.soldDate();
+    if (!v) return;
+    if (!price || price <= 0) return void this.toast.error('Informe o valor de venda.');
+    if (!date) return void this.toast.error('Informe uma data de venda válida.');
+    if (date > todayIso()) return void this.toast.error('A data da venda não pode estar no futuro.');
+    if (date < v.entry_date) return void this.toast.error('A venda não pode ser anterior à entrada no estoque.');
+    this.busy.set(true);
+    const ok = await this.toast.attempt(this.service.changeStatus(v.id, 'sold', price, date).then(() => true), 'Veículo marcado como vendido.');
+    this.busy.set(false);
+    if (!ok) return;
+    this.soldOpen.set(false);
+    await this.reload();
+    if (this.tab() === 'history') await this.loadHistory();
   }
 
   protected async applyStatus(): Promise<void> {

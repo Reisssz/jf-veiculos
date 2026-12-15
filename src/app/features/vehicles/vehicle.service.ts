@@ -42,8 +42,9 @@ export class VehicleService {
   }
 
   /** Moving to "sold" requires the sale price; leaving "sold" clears it (profit view recalculates automatically). */
-  async changeStatus(id: string, status: VehicleStatus, salePrice?: number | null): Promise<void> {
+  async changeStatus(id: string, status: VehicleStatus, salePrice?: number | null, soldDate?: string | null): Promise<void> {
     const patch: Record<string, unknown> = { status, sale_price: status === 'sold' ? salePrice ?? null : null };
+    if (status === 'sold' && soldDate) patch['sold_date'] = soldDate;
     const { error } = await this.sb.from('vehicles').update(patch).eq('id', id);
     if (error) throw error;
   }

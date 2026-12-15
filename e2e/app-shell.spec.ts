@@ -99,6 +99,19 @@ test.describe('authenticated shell (mocked API)', () => {
     await expect(page.getByRole('heading', { name: 'Alterar situação' })).toBeVisible();
   });
 
+  test('vehicle detail: mark as sold without creating a negotiation', async ({ page }) => {
+    await page.goto('/estoque/v-0');
+    await page.getByRole('button', { name: 'Marcar como vendido' }).click();
+    await expect(page.getByRole('heading', { name: 'Marcar como vendido' })).toBeVisible();
+    const [request] = await Promise.all([
+      page.waitForRequest((r) => r.method() === 'PATCH' && r.url().includes('/rest/v1/vehicles')),
+      page.getByRole('button', { name: 'Confirmar venda' }).click(),
+    ]);
+    const body = request.postDataJSON();
+    expect(body).toMatchObject({ status: 'sold', sale_price: 52000 });
+    expect(body.sold_date).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
   test('customer modal validates CPF and masks input', async ({ page }) => {
     await page.goto('/clientes');
     await page.getByRole('button', { name: 'Novo cliente' }).click();
