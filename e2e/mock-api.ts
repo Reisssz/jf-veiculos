@@ -18,7 +18,8 @@ const vehicle = (i: number, over: Record<string, unknown> = {}) => ({
   gross_profit: null, net_profit: null, margin_pct: null, projected_profit: 10000, projected_margin_pct: 19.23, days_in_stock: 20 + i * 30, cover_thumb_path: null, cover_path: null, ...over,
 });
 
-export const VEHICLES = [vehicle(0), vehicle(1), vehicle(2, { status: 'in_preparation' }), vehicle(3, { days_in_stock: 95 })];
+export const VEHICLES = [vehicle(0), vehicle(1), vehicle(2, { status: 'in_preparation' }), vehicle(3, { days_in_stock: 95 }),
+  vehicle(4, { status: 'sold', sale_price: 50000, sold_date: '2026-12-01', gross_profit: 10000, net_profit: 6000, margin_pct: 12, days_in_stock: 40 })];
 
 const KPIS = {
   stock_count: 12, stock_asking_value: 640000, stock_equity: 520000, sold_month: 4, revenue_month: 238000, vehicle_profit_month: 41000, operating_expenses_month: 12000, net_profit_month: 29000,

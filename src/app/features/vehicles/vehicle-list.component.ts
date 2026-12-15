@@ -16,13 +16,14 @@ import { StatusBadgeComponent } from '../../shared/ui/badge.component';
 import { VehicleService } from './vehicle.service';
 
 const PAGE_SIZE = 12;
+type Scope = 'stock' | 'sold' | 'all';
 
 @Component({
   selector: 'app-vehicle-list',
   imports: [FormsModule, RouterLink, PageHeaderComponent, DataTableComponent, CellDirective, StatusBadgeComponent, IconComponent, EmptyStateComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <ui-page-header title="Estoque de veículos" [subtitle]="filtered().length + ' de ' + rows().length + ' veículos'">
+    <ui-page-header title="Estoque de veículos" [subtitle]="filtered().length + ' de ' + scoped().length + (scope() === 'sold' ? ' veículos vendidos' : ' veículos')">
       <div class="relative">
         <button type="button" class="btn-outline" aria-haspopup="menu" [attr.aria-expanded]="exportOpen()" (click)="exportOpen.set(!exportOpen())">
           <ui-icon name="download" [size]="16" />Exportar
@@ -38,6 +39,14 @@ const PAGE_SIZE = 12;
       @if (canWrite()) { <a routerLink="novo" class="btn-primary"><ui-icon name="plus" [size]="16" />Novo veículo</a> }
     </ui-page-header>
 
+    <div class="mb-4 flex gap-2 overflow-x-auto" role="tablist" aria-label="Exibir veículos">
+      @for (t of scopes; track t.id) {
+        <button type="button" role="tab" class="tab border border-border" [class.tab-active]="scope() === t.id" [attr.aria-selected]="scope() === t.id" (click)="setScope(t.id)">
+          {{ t.label }}<span class="ml-1.5 text-xs opacity-70">{{ counts()[t.id] }}</span>
+        </button>
+      }
+    </div>
+
     <div class="card mb-4 p-3">
       <div class="flex flex-wrap items-center gap-2">
         <div class="relative min-w-56 flex-1">
@@ -45,10 +54,12 @@ const PAGE_SIZE = 12;
           <input class="input pl-9" type="search" placeholder="Buscar por placa, chassi, marca ou modelo" aria-label="Buscar veículos"
                  [ngModel]="search()" (ngModelChange)="search.set($event); page.set(0)" />
         </div>
-        <select class="input w-auto" aria-label="Situação" [ngModel]="status()" (ngModelChange)="status.set($event); page.set(0)">
-          <option value="">Todas as situações</option>
-          @for (o of statusOptions; track o.value) { <option [value]="o.value">{{ o.label }}</option> }
-        </select>
+        @if (scope() !== 'sold') {
+          <select class="input w-auto" aria-label="Situação" [ngModel]="status()" (ngModelChange)="status.set($event); page.set(0)">
+            <option value="">Todas as situações</option>
+            @for (o of statusOptions(); track o.value) { <option [value]="o.value">{{ o.label }}</option> }
+          </select>
+        }
         <select class="input w-auto" aria-label="Tipo" [ngModel]="type()" (ngModelChange)="type.set($event); page.set(0)">
           <option value="">Carros e motos</option>
           <option value="car">Carros</option>
@@ -72,17 +83,24 @@ const PAGE_SIZE = 12;
           <label><span class="label">Ano até</span><input class="input" type="number" min="1900" [ngModel]="yearTo()" (ngModelChange)="yearTo.set($event); page.set(0)" /></label>
           <label><span class="label">Preço de (R$)</span><input class="input" type="number" min="0" [ngModel]="priceFrom()" (ngModelChange)="priceFrom.set($event); page.set(0)" /></label>
           <label><span class="label">Preço até (R$)</span><input class="input" type="number" min="0" [ngModel]="priceTo()" (ngModelChange)="priceTo.set($event); page.set(0)" /></label>
-          <label class="flex items-center gap-2 text-sm md:col-span-3">
-            <input type="checkbox" [ngModel]="staleOnly()" (ngModelChange)="staleOnly.set($event); page.set(0)" />
-            Somente parados há mais de {{ staleDays() }} dias
-          </label>
+          @if (scope() !== 'sold') {
+            <label class="flex items-center gap-2 text-sm md:col-span-3">
+              <input type="checkbox" [ngModel]="staleOnly()" (ngModelChange)="staleOnly.set($event); page.set(0)" />
+              Somente parados há mais de {{ staleDays() }} dias
+            </label>
+          }
           <button type="button" class="btn-ghost md:col-start-5" (click)="clear()">Limpar filtros</button>
         </div>
       }
     </div>
 
     @if (view() === 'table') {
-      <ui-data-table [columns]="columns" [rows]="filtered()" [loading]="loading()" [pageSize]="15" [clickable]="true" (rowClick)="open($event)">
+      <ui-data-table [columns]="columns()" [rows]="filtered()" [loading]="loading()" [pageSize]="15" [clickable]="true" (rowClick)="open($event)" [emptyText]="scope() === 'sold' ? 'Nenhum veículo vendido ainda.' : 'Nenhum registro encontrado.'">
+        <ng-template uiCell="sold_date" let-v>{{ date(v.sold_date) }}</ng-template>
+        <ng-template uiCell="sale_price" let-v>{{ money(v.sale_price) }}</ng-template>
+        <ng-template uiCell="total_cost" let-v>{{ money(v.total_cost) }}</ng-template>
+        <ng-template uiCell="net" let-v><span class="font-medium" [class]="(v.net_profit ?? 0) < 0 ? 'text-danger' : 'text-success'">{{ money(v.net_profit) }}</span></ng-template>
+        <ng-template uiCell="margin_pct" let-v>{{ pct(v.margin_pct) }}</ng-template>
         <ng-template uiCell="vehicle" let-v>
           <div class="font-medium">{{ v.brand }} {{ v.model }}</div>
           <div class="text-xs text-muted-foreground">{{ v.version }} · {{ typeLabel(v.type) }}</div>
@@ -99,7 +117,7 @@ const PAGE_SIZE = 12;
       @if (loading()) {
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">@for (i of [1,2,3,4]; track i) { <div class="skeleton h-64"></div> }</div>
       } @else if (!filtered().length) {
-        <div class="card"><ui-empty-state icon="car" title="Nenhum veículo encontrado" description="Ajuste os filtros ou cadastre um novo veículo." /></div>
+        <div class="card"><ui-empty-state icon="car" [title]="scope() === 'sold' ? 'Nenhum veículo vendido' : 'Nenhum veículo encontrado'" [description]="scope() === 'sold' ? 'As vendas concluídas nas negociações aparecem aqui.' : 'Ajuste os filtros ou cadastre um novo veículo.'" /></div>
       } @else {
         <div class="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
           @for (v of pageRows(); track v.id) {
@@ -116,9 +134,16 @@ const PAGE_SIZE = 12;
                 <p class="truncate font-semibold group-hover:text-primary">{{ v.brand }} {{ v.model }}</p>
                 <p class="truncate text-xs text-muted-foreground">{{ v.version || '—' }} · {{ v.year_manufacture }}/{{ v.year_model }} · {{ num(v.mileage) }} km</p>
                 <div class="flex items-end justify-between pt-1">
-                  <div><p class="text-base font-semibold tabular-nums sm:text-lg">{{ money(v.asking_price) }}</p>
-                    <p class="text-xs text-muted-foreground">Custo {{ money(v.total_cost) }}</p></div>
-                  <span class="text-xs font-medium" [class]="v.projected_profit < 0 ? 'text-danger' : 'text-success'">{{ pct(v.projected_margin_pct) }}</span>
+                  @if (v.status === 'sold') {
+                    <div><p class="text-base font-semibold tabular-nums sm:text-lg">{{ money(v.sale_price) }}</p>
+                      <p class="text-xs text-muted-foreground">Vendido em {{ date(v.sold_date) }}</p></div>
+                    <div class="text-right"><p class="text-xs font-semibold tabular-nums" [class]="(v.net_profit ?? 0) < 0 ? 'text-danger' : 'text-success'">{{ money(v.net_profit) }}</p>
+                      <p class="text-xs text-muted-foreground">{{ pct(v.margin_pct) }}</p></div>
+                  } @else {
+                    <div><p class="text-base font-semibold tabular-nums sm:text-lg">{{ money(v.asking_price) }}</p>
+                      <p class="text-xs text-muted-foreground">Custo {{ money(v.total_cost) }}</p></div>
+                    <span class="text-xs font-medium" [class]="v.projected_profit < 0 ? 'text-danger' : 'text-success'">{{ pct(v.projected_margin_pct) }}</span>
+                  }
                 </div>
                 <p class="text-xs text-muted-foreground">{{ v.plate || 's/ placa' }}</p>
               </div>
@@ -144,7 +169,11 @@ export class VehicleListComponent {
   private readonly toast = inject(ToastService);
   private readonly router = inject(Router);
 
-  protected readonly statusOptions = VEHICLE_STATUS_OPTIONS;
+  protected readonly scopes: { id: Scope; label: string }[] = [
+    { id: 'stock', label: 'Em estoque' }, { id: 'sold', label: 'Vendidos' }, { id: 'all', label: 'Todos' },
+  ];
+  protected readonly scope = signal<Scope>('stock');
+  protected readonly statusOptions = computed(() => VEHICLE_STATUS_OPTIONS.filter((o) => this.scope() === 'all' || o.value !== 'sold'));
   protected readonly rows = signal<VehicleFinancials[]>([]);
   protected readonly loading = signal(true);
   protected readonly covers = signal<Map<string, string>>(new Map());
@@ -167,10 +196,23 @@ export class VehicleListComponent {
   protected readonly staleDays = computed(() => this.auth.company()?.stale_stock_days ?? 60);
   protected readonly brands = computed(() => [...new Set(this.rows().map((r) => r.brand))].sort((a, b) => a.localeCompare(b, 'pt-BR')));
 
+  protected readonly scoped = computed(() => {
+    const rows = this.rows();
+    switch (this.scope()) {
+      case 'stock': return rows.filter((v) => v.status !== 'sold');
+      case 'sold': return rows.filter((v) => v.status === 'sold').sort((a, b) => (b.sold_date ?? '').localeCompare(a.sold_date ?? ''));
+      default: return rows;
+    }
+  });
+  protected readonly counts = computed<Record<Scope, number>>(() => {
+    const sold = this.rows().filter((v) => v.status === 'sold').length;
+    return { stock: this.rows().length - sold, sold, all: this.rows().length };
+  });
+
   protected readonly filtered = computed(() => {
     const q = this.search().trim().toLowerCase();
     const [yf, yt, pf, pt] = [this.yearFrom(), this.yearTo(), this.priceFrom(), this.priceTo()];
-    return this.rows().filter((v) => {
+    return this.scoped().filter((v) => {
       if (q && ![v.brand, v.model, v.version, v.plate, v.chassis, v.renavam].some((x) => x?.toLowerCase().includes(q))) return false;
       if (this.status() && v.status !== this.status()) return false;
       if (this.type() && v.type !== this.type()) return false;
@@ -187,7 +229,21 @@ export class VehicleListComponent {
   protected readonly pageCount = computed(() => Math.max(1, Math.ceil(this.filtered().length / PAGE_SIZE)));
   protected readonly pageRows = computed(() => this.filtered().slice(this.page() * PAGE_SIZE, (this.page() + 1) * PAGE_SIZE));
 
-  protected readonly columns: Column<VehicleFinancials>[] = [
+  protected readonly columns = computed(() => (this.scope() === 'sold' ? this.soldColumns : this.stockColumns));
+
+  private readonly soldColumns: Column<VehicleFinancials>[] = [
+    { key: 'vehicle', label: 'Veículo', sortable: true, value: (v) => `${v.brand} ${v.model}` },
+    { key: 'year', label: 'Ano', sortable: true, value: (v) => `${v.year_manufacture ?? ''}/${v.year_model ?? ''}` },
+    { key: 'plate', label: 'Placa', sortable: true },
+    { key: 'sold_date', label: 'Vendido em', sortable: true, value: (v) => v.sold_date },
+    { key: 'days', label: 'Dias em estoque', sortable: true, value: (v) => v.days_in_stock },
+    { key: 'total_cost', label: 'Custo total', align: 'right', sortable: true, value: (v) => v.total_cost, },
+    { key: 'sale_price', label: 'Valor de venda', align: 'right', sortable: true, value: (v) => v.sale_price },
+    { key: 'net', label: 'Lucro líquido', align: 'right', sortable: true, value: (v) => v.net_profit },
+    { key: 'margin_pct', label: 'Margem', align: 'right', sortable: true, value: (v) => v.margin_pct },
+  ];
+
+  private readonly stockColumns: Column<VehicleFinancials>[] = [
     { key: 'vehicle', label: 'Veículo', sortable: true, value: (v) => `${v.brand} ${v.model}` },
     { key: 'year', label: 'Ano', sortable: true, value: (v) => `${v.year_manufacture ?? ''}/${v.year_model ?? ''}` },
     { key: 'plate', label: 'Placa', sortable: true },
@@ -200,6 +256,7 @@ export class VehicleListComponent {
   ];
 
   protected readonly money = formatCurrency;
+  protected readonly date = formatDate;
   protected readonly num = formatNumber;
   protected readonly pct = (v: number | null) => formatPercent(v);
   protected readonly typeLabel = (t: keyof typeof VEHICLE_TYPE_LABELS) => VEHICLE_TYPE_LABELS[t];
@@ -224,6 +281,13 @@ export class VehicleListComponent {
   protected ageClass(v: VehicleFinancials): string {
     if (v.status === 'sold') return '';
     return { ok: '', warning: 'text-warning', critical: 'font-medium text-danger' }[stockAgeLevel(v.days_in_stock, this.staleDays())];
+  }
+
+  protected setScope(scope: Scope): void {
+    this.scope.set(scope);
+    this.status.set('');
+    this.staleOnly.set(false);
+    this.page.set(0);
   }
 
   protected open(v: VehicleFinancials): void {
@@ -253,16 +317,33 @@ export class VehicleListComponent {
       { header: 'Margem proj.', value: (v) => v.projected_profit, kind: 'currency' },
     ];
     const rows = this.filtered();
-    const name = `estoque-${new Date().toISOString().slice(0, 10)}`;
+    const sold = this.scope() === 'sold';
+    if (sold) {
+      cols.splice(6, cols.length - 6,
+        { header: 'Vendido em', value: (v) => formatDate(v.sold_date) },
+        { header: 'Dias em estoque', value: (v) => v.days_in_stock, kind: 'number' },
+        { header: 'Compra', value: (v) => v.purchase_price, kind: 'currency' },
+        { header: 'Custo total', value: (v) => v.total_cost, kind: 'currency' },
+        { header: 'Valor de venda', value: (v) => v.sale_price, kind: 'currency' },
+        { header: 'Lucro líquido', value: (v) => v.net_profit, kind: 'currency' },
+        { header: 'Margem %', value: (v) => v.margin_pct, kind: 'number' },
+      );
+    }
+    const name = `${sold ? 'vendidos' : 'estoque'}-${new Date().toISOString().slice(0, 10)}`;
     if (format === 'csv') this.exporter.exportCsv(name, cols, rows);
     else if (format === 'xlsx') await this.toast.attempt(this.exporter.exportXlsx(name, cols, rows, 'Estoque'));
     else {
       await this.toast.attempt(this.exporter.exportPdf({
-        filename: name, title: 'Relatório de estoque', subtitle: `${rows.length} veículos`, columns: cols, rows, orientation: 'landscape',
-        summary: [
-          ['Valor anunciado', formatCurrency(rows.reduce((s, v) => s + v.asking_price, 0))],
-          ['Patrimônio (custo total)', formatCurrency(rows.filter((v) => v.status !== 'sold').reduce((s, v) => s + v.total_cost, 0))],
-        ],
+        filename: name, title: sold ? 'Veículos vendidos' : 'Relatório de estoque', subtitle: `${rows.length} veículos`, columns: cols, rows, orientation: 'landscape',
+        summary: sold
+          ? [
+            ['Faturamento', formatCurrency(rows.reduce((s, v) => s + (v.sale_price ?? 0), 0))],
+            ['Lucro líquido', formatCurrency(rows.reduce((s, v) => s + (v.net_profit ?? 0), 0))],
+          ]
+          : [
+            ['Valor anunciado', formatCurrency(rows.reduce((s, v) => s + v.asking_price, 0))],
+            ['Patrimônio (custo total)', formatCurrency(rows.filter((v) => v.status !== 'sold').reduce((s, v) => s + v.total_cost, 0))],
+          ],
       }));
     }
   }

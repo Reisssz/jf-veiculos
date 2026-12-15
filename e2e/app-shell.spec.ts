@@ -39,6 +39,17 @@ test.describe('authenticated shell (mocked API)', () => {
     await page.screenshot({ path: 'test-results/stock.png', fullPage: true });
   });
 
+  test('stock list separates sold vehicles into their own tab', async ({ page }) => {
+    await page.goto('/estoque');
+    await expect(page.getByRole('tab', { name: /Em estoque/ })).toContainText('4');
+    await expect(page.getByRole('tab', { name: /Vendidos/ })).toContainText('1');
+    await expect(page.getByText('Vendido em 01/12/2026')).toHaveCount(0);
+    await page.getByRole('tab', { name: /Vendidos/ }).click();
+    await expect(page.getByText('1 de 1 veículos vendidos')).toBeVisible();
+    await expect(page.getByText('Vendido em 01/12/2026')).toBeVisible();
+    await expect(page.getByLabel('Situação')).toHaveCount(0);
+  });
+
   test('command palette opens with Ctrl+K and navigates', async ({ page }) => {
     await page.goto('/dashboard');
     await page.waitForSelector('app-shell');
